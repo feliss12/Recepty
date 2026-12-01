@@ -1,6 +1,6 @@
 // Offline cache – při každé změně aplikace zvedni číslo verze.
-const VERSION = 'recepty-v12';
-const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const VERSION = 'recepty-v13';
+const CORE = ['./', './index.html', './manifest.json', './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-512-v2.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
