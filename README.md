@@ -23,7 +23,10 @@ zadává v Nastavení a ukládá se jen v tom zařízení.
 
 ## Práce s aplikací
 - **Nový recept** z fotky stránky v knížce (i víc stránek najednou) nebo
-  z vloženého textu. Obrázek hotového jídla se vkládá ručně.
+  z vloženého textu. Obrázek hotového jídla se vkládá ručně. Suroviny
+  a množství se přebírají přesně, postup se shrnuje do stručných kroků –
+  Google totiž blokuje odpovědi, které by doslova opisovaly předlohu
+  (v chybě se to pozná podle slova RECITATION).
 - **Doba přípravy, kalorie a cena na porci** se při přepisu předvyplní – čas
   se opíše z receptu, pokud je uvedený, kalorie a cenu Gemini odhadne
   z ingrediencí. Všechno jde ručně přepsat přes „Upravit“.
@@ -41,7 +44,7 @@ zadává v Nastavení a ukládá se jen v tom zařízení.
   zařízení, zálohu si dělej pravidelně.
 
 ## Aktualizace
-Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v15`).
+Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v16`).
 Zařízení si novou verzi stáhnou při druhém spuštění.
 
 ## Změna ikony na ploše

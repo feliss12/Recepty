@@ -456,6 +456,7 @@ const Gemini = {
       else potize.push('nové rozhraní vrátilo prázdno: ' + this.zkratka(d));
     }catch(err){
       potize.push('nové rozhraní: ' + err.message);
+      if(/copyright|recitation/i.test(err.message)) this.recitace = true;
       if(err.status && err.status!==400 && err.status!==404) throw this.hint(err);
     }
 
@@ -472,15 +473,21 @@ const Gemini = {
         // Prázdná odpověď má obvykle důvod zapsaný v odpovědi.
         const duvod = kandidat?.finishReason || d.promptFeedback?.blockReason;
         if(duvod==='MAX_TOKENS') throw new Error('Model spotřeboval celý limit na přemýšlení a nic nenapsal. Vyber v Nastavení jiný model – dobře funguje gemini-3.5-flash-lite.');
+        if(duvod==='RECITATION') throw new Error('Google zablokoval odpověď, protože by příliš doslova opisovala předlohu. U delších receptů to občas nastane – zkus to znovu, nebo text zkrať jen na suroviny a postup.');
         if(duvod==='SAFETY' || duvod==='PROHIBITED_CONTENT') throw new Error('Google odpověď zablokoval kvůli obsahu. Zkus jiný recept nebo jiný model.');
         potize.push('starší rozhraní vrátilo prázdno' + (duvod ? ' ('+duvod+')' : '') + ': ' + this.zkratka(d));
       }
     }catch(err){
       if(/limit na přemýšlení|zablokoval/.test(err.message)) throw err;
+      if(/copyright|recitation/i.test(err.message)) throw new Error('Google zablokoval odpověď, protože by příliš doslova opisovala předlohu. U delších receptů to občas nastane – zkus to znovu, nebo text zkrať jen na suroviny a postup.');
       potize.push('starší rozhraní: ' + err.message);
       if(err.status && err.status!==400 && err.status!==404) throw this.hint(err);
     }
 
+    if(this.recitace){
+      this.recitace = false;
+      throw new Error('Google zablokoval odpověď, protože by příliš doslova opisovala předlohu. U delších receptů to občas nastane – zkus to znovu, nebo vlož jen suroviny a postup bez okolního textu.');
+    }
     throw new Error('Model nevrátil použitelnou odpověď. Zkus jiný model v Nastavení. Podrobnosti: ' + potize.join(' | ').slice(0,500));
   },
   // Zkrácený výpis odpovědi pro chybovou hlášku.
@@ -566,7 +573,8 @@ const PARSE_PROMPT = `Přepiš recept do JSON. Vrať přesně tuto strukturu bez
 {"name":"název","servings":číslo,"time":číslo,"kcal":číslo,"price":číslo,"ingredients":["řádek ve tvaru množství jednotka název, např. 200 g hladké mouky"],"steps":["krok 1","krok 2"],"tags":["štítky pouze z tohoto seznamu: ${ALL_TAGS.join(', ')}"]}
 ${ODHADY_POPIS}
 Pokud recept dělí suroviny do skupin (těsto, náplň, drobenka, poleva, marináda…), vlož do pole ingredients před každou skupinu samostatný řádek s jejím názvem a dvojtečkou na konci, např. "Na těsto:". Když recept skupiny nemá, žádné nevymýšlej.
-Text přepiš věrně, nic nevymýšlej. Pokud je recept na více fotkách, spoj je v pořadí. Je-li na fotce více receptů, přepiš jen ten první.`;
+Suroviny a množství vypiš přesně tak, jak jsou uvedené – na těch záleží. Postup ale neopisuj doslova: každý krok shrň vlastními slovy do jedné stručné věty, bez vypravěčských vsuvek a komentářů z předlohy. Nic si nevymýšlej a žádný krok nevynechávej.
+Pokud je recept na více fotkách, spoj je v pořadí. Je-li na fotce více receptů, zpracuj jen ten první.`;
 
 // Dopočet údajů u receptu, který je už uložený.
 function odhadniUdaje(r){
