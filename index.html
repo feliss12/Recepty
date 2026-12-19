@@ -437,39 +437,55 @@ const Gemini = {
   // Nové rozhraní (Interactions API) s automatickým návratem ke staršímu generateContent.
   async jsonRaw(prompt, images=[]){
     this.check();
-    const s=settings.get(); const model=s.textModel;
-    let text=null, firstErr=null;
+    const model = settings.get().textModel;
+    const potize = [];   // co se cestou nepovedlo – skončí v chybové hlášce
+
+    // 1) Nové rozhraní (Interactions API).
+    //    Pro samotný text posíláme input jako prostý řetězec, jak je v dokumentaci;
+    //    s fotkami musí být rozepsaný na části.
     try{
-      const input=[{type:'text',text:prompt}];
-      for(const u of images){ const p=this.parts(u); input.push({type:'image', mime_type:p.mime, data:p.data}); }
+      const input = images.length
+        ? [{type:'text', text:prompt}, ...images.map(u=>{ const p=this.parts(u); return {type:'image', mime_type:p.mime, data:p.data}; })]
+        : prompt;
       const d = await this.post('https://generativelanguage.googleapis.com/v1beta/interactions',{
         model, input,
         response_format:{type:'text', mime_type:'application/json'}
       });
-      text = this.readInteraction(d);
-      if(!text) this.posledniOdpoved = d;   // pro případ, že by se nic nenašlo
+      const t = this.readInteraction(d);
+      if(t){ const j = this.vytahniJson(t); if(j) return j; potize.push('nové rozhraní: ' + t.slice(0,200)); }
+      else potize.push('nové rozhraní vrátilo prázdno: ' + this.zkratka(d));
     }catch(err){
-      firstErr = err;
-      if(!(err.status===404 || err.status===400)) throw this.hint(err);
+      potize.push('nové rozhraní: ' + err.message);
+      if(err.status && err.status!==400 && err.status!==404) throw this.hint(err);
     }
-    // Prázdná odpověď znamená totéž co žádná – zkusíme starší rozhraní.
-    if(!text){
-      try{
-        const parts = images.map(u=>{ const p=this.parts(u); return {inlineData:{mimeType:p.mime, data:p.data}}; });
-        parts.push({text:prompt});
-        const d = await this.post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{contents:[{parts}],generationConfig:{responseMimeType:'application/json'}});
-        text = (d.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
-      }catch(err){ throw this.hint(firstErr && firstErr.status!==404 ? firstErr : err); }
+
+    // 2) Starší rozhraní (generateContent).
+    try{
+      const parts = images.map(u=>{ const p=this.parts(u); return {inlineData:{mimeType:p.mime, data:p.data}}; });
+      parts.push({text:prompt});
+      const d = await this.post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {contents:[{parts}], generationConfig:{responseMimeType:'application/json'}});
+      const kandidat = d.candidates?.[0];
+      const t = (kandidat?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+      if(t){ const j = this.vytahniJson(t); if(j) return j; potize.push('starší rozhraní: ' + t.slice(0,200)); }
+      else{
+        // Prázdná odpověď má obvykle důvod zapsaný v odpovědi.
+        const duvod = kandidat?.finishReason || d.promptFeedback?.blockReason;
+        if(duvod==='MAX_TOKENS') throw new Error('Model spotřeboval celý limit na přemýšlení a nic nenapsal. Vyber v Nastavení jiný model – dobře funguje gemini-3.5-flash-lite.');
+        if(duvod==='SAFETY' || duvod==='PROHIBITED_CONTENT') throw new Error('Google odpověď zablokoval kvůli obsahu. Zkus jiný recept nebo jiný model.');
+        potize.push('starší rozhraní vrátilo prázdno' + (duvod ? ' ('+duvod+')' : '') + ': ' + this.zkratka(d));
+      }
+    }catch(err){
+      if(/limit na přemýšlení|zablokoval/.test(err.message)) throw err;
+      potize.push('starší rozhraní: ' + err.message);
+      if(err.status && err.status!==400 && err.status!==404) throw this.hint(err);
     }
-    const j = this.vytahniJson(text);
-    if(j) return j;
-    // Ukázka toho, co doopravdy přišlo – bez ní se chyba nedá dohledat.
-    let ukazka = String(text||'').trim().slice(0,300);
-    if(!ukazka && this.posledniOdpoved){
-      try{ ukazka = JSON.stringify(this.posledniOdpoved).slice(0,300); }catch{}
-    }
-    throw new Error('Model nevrátil použitelnou odpověď. Zkus to znovu nebo vyber jiný model v Nastavení.'
-      + (ukazka ? ' Co přišlo: ' + ukazka : ''));
+
+    throw new Error('Model nevrátil použitelnou odpověď. Zkus jiný model v Nastavení. Podrobnosti: ' + potize.join(' | ').slice(0,500));
+  },
+  // Zkrácený výpis odpovědi pro chybovou hlášku.
+  zkratka(d){
+    try{ return JSON.stringify(d).slice(0,200); }catch{ return '(nečitelná odpověď)'; }
   },
   /**
    * Vytáhne JSON z textu. Model kolem něj občas přidá vysvětlení a u některých
