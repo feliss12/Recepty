@@ -442,13 +442,18 @@ const Gemini = {
     try{
       const input=[{type:'text',text:prompt}];
       for(const u of images){ const p=this.parts(u); input.push({type:'image', mime_type:p.mime, data:p.data}); }
-      const d = await this.post('https://generativelanguage.googleapis.com/v1beta/interactions',{model,input,generation_config:{thinking_level:'low'}});
+      const d = await this.post('https://generativelanguage.googleapis.com/v1beta/interactions',{
+        model, input,
+        response_format:{type:'text', mime_type:'application/json'}
+      });
       text = this.readInteraction(d);
+      if(!text) this.posledniOdpoved = d;   // pro případ, že by se nic nenašlo
     }catch(err){
       firstErr = err;
       if(!(err.status===404 || err.status===400)) throw this.hint(err);
     }
-    if(text===null){
+    // Prázdná odpověď znamená totéž co žádná – zkusíme starší rozhraní.
+    if(!text){
       try{
         const parts = images.map(u=>{ const p=this.parts(u); return {inlineData:{mimeType:p.mime, data:p.data}}; });
         parts.push({text:prompt});
@@ -456,16 +461,71 @@ const Gemini = {
         text = (d.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
       }catch(err){ throw this.hint(firstErr && firstErr.status!==404 ? firstErr : err); }
     }
-    const clean = String(text||'').replace(/```json|```/g,'').trim();
-    const m = clean.match(/[{[][\s\S]*[}\]]/);
-    if(!m) throw new Error('Model nevrátil použitelnou odpověď. Zkus to znovu nebo vyber jiný model.');
-    return JSON.parse(m[0]);
+    const j = this.vytahniJson(text);
+    if(j) return j;
+    // Ukázka toho, co doopravdy přišlo – bez ní se chyba nedá dohledat.
+    let ukazka = String(text||'').trim().slice(0,300);
+    if(!ukazka && this.posledniOdpoved){
+      try{ ukazka = JSON.stringify(this.posledniOdpoved).slice(0,300); }catch{}
+    }
+    throw new Error('Model nevrátil použitelnou odpověď. Zkus to znovu nebo vyber jiný model v Nastavení.'
+      + (ukazka ? ' Co přišlo: ' + ukazka : ''));
   },
+  /**
+   * Vytáhne JSON z textu. Model kolem něj občas přidá vysvětlení a u některých
+   * rozhraní se vrací i zadání, takže bereme poslední úsek se správně
+   * spárovanými závorkami, ne všechno mezi první a poslední.
+   */
+  vytahniJson(text){
+    const s = String(text||'').replace(/```json|```/g,'').trim();
+    if(!s) return null;
+    for(const [otev,zav] of [['{','}'],['[',']']]){
+      const nalezene=[];
+      let hloubka=0, zacatek=-1, vRetezci=false, zpetne=false;
+      for(let i=0;i<s.length;i++){
+        const c=s[i];
+        if(vRetezci){
+          if(zpetne) zpetne=false;
+          else if(c==='\\') zpetne=true;
+          else if(c==='"') vRetezci=false;
+          continue;
+        }
+        if(c==='"'){ vRetezci=true; continue; }
+        if(c===otev){ if(hloubka===0) zacatek=i; hloubka++; }
+        else if(c===zav && hloubka>0){ hloubka--; if(hloubka===0) nalezene.push(s.slice(zacatek,i+1)); }
+      }
+      for(let i=nalezene.length-1;i>=0;i--){
+        try{
+          const j = JSON.parse(nalezene[i]);
+          if(j && typeof j==='object' && Object.keys(j).length) return j;
+        }catch{}
+      }
+    }
+    return null;
+  },
+  /**
+   * Vybere z odpovědi text, který napsal model. Google tvar odpovědi občas
+   * mění, proto ji projdeme celou a sebereme všechna pole „text“ – jen
+   * vynecháme kroky s naším vlastním zadáním, ať se nevrátí jako odpověď.
+   */
   readInteraction(d){
+    if(!d || typeof d!=='object') return '';
+    if(typeof d.output_text==='string' && d.output_text.trim()) return d.output_text.trim();
     const out=[];
-    for(const o of (d.outputs||[])) if(o.type==='text'&&o.text) out.push(o.text);
-    for(const st of (d.steps||[])) for(const c of (st.content||[])) if(c.type==='text'&&c.text) out.push(c.text);
-    return out.join('\n');
+    const projdi = u=>{
+      if(!u) return;
+      if(Array.isArray(u)) return u.forEach(projdi);
+      if(typeof u!=='object') return;
+      if(u.type==='user_input' || u.role==='user') return;
+      if(typeof u.text==='string' && u.text) out.push(u.text);
+      for(const [k,v] of Object.entries(u)){
+        if(k==='text' || k==='input' || k==='usage') continue;
+        projdi(v);
+      }
+    };
+    projdi(d.steps); projdi(d.outputs);
+    if(!out.length){ projdi(d.response); projdi(d.content); projdi(d.candidates); }
+    return out.join('\n').trim();
   },
   async models(){
     this.check();

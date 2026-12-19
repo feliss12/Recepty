@@ -41,7 +41,7 @@ zadává v Nastavení a ukládá se jen v tom zařízení.
   zařízení, zálohu si dělej pravidelně.
 
 ## Aktualizace
-Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v13`).
+Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v14`).
 Zařízení si novou verzi stáhnou při druhém spuštění.
 
 ## Změna ikony na ploše
