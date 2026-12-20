@@ -34,6 +34,9 @@ zadává v Nastavení a ukládá se jen v tom zařízení.
   a cenu“**; objeví se, dokud některý z údajů chybí.
 - **Skupiny ingrediencí**: řádek zakončený dvojtečkou („Na těsto:“) zahájí
   novou skupinu.
+- **Filtrování** v seznamu receptů je schované pod tlačítkem „Filtrovat podle
+  štítků“. Sbalené tlačítko ukazuje počet aktivních filtrů a pod ním zůstanou
+  vidět vybrané štítky, které jdou jedním klepnutím odebrat.
 - **Jídelníček** se sestavuje z receptů se štítkem „hlavní jídlo“; u každého
   dne se nastavuje počet porcí.
 - **Nákupní seznam** sčítá suroviny přes jednotky (0,5 kg + 500 g = 1 kg),
@@ -44,7 +47,7 @@ zadává v Nastavení a ukládá se jen v tom zařízení.
   zařízení, zálohu si dělej pravidelně.
 
 ## Aktualizace
-Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v16`).
+Po úpravě `index.html` zvedni `VERSION` v `sw.js` (teď `recepty-v17`).
 Zařízení si novou verzi stáhnou při druhém spuštění.
 
 ## Změna ikony na ploše
