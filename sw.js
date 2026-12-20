@@ -1,5 +1,5 @@
 // Offline cache – při každé změně aplikace zvedni číslo verze.
-const VERSION = 'recepty-v17';
+const VERSION = 'recepty-v18';
 const CORE = ['./', './index.html', './manifest.json', './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-512-v2.png'];
 
 self.addEventListener('install', e => {

@@ -213,7 +213,7 @@ label small{font-weight:400;color:var(--muted)}
 
 <script>
 /* ---------------- konstanty ---------------- */
-const TAGS_TYPE = ['hlavní jídlo','sladké jídlo','dezert','cukroví','ganach','bezmasé','salát','chléb a pečivo','polévka','těstoviny','rizoto','omáčky a dipy','pomazánky','gril','přílohy','párty jídla','ostatní'];
+const TAGS_TYPE = ['hlavní jídlo','sladké jídlo','dezert','cukroví','ganache','bezmasé','salát','chléb a pečivo','polévka','těstoviny','rizoto','omáčky a dipy','pomazánky','gril','přílohy','párty jídla','ostatní'];
 const TAGS_KITCHEN = ['česká','italská','asijská','indická','mexická','řecká','středomořská'];
 const ALL_TAGS = [...TAGS_TYPE, ...TAGS_KITCHEN];
 const UNITS = ['g','kg','ml','l','dl','ks','lžíce','lžička','lžic','lžiček','hrnek','hrnky','šálek','špetka','balení','plátek','plátky','stroužek','stroužky','svazek','sáček','konzerva','kostka'];
@@ -606,6 +606,15 @@ ${r.steps.join('\n')}`);
 let recipes=[], plans=[];
 const state = { q:'', tags:new Set(), doneSteps:new Set(), servings:null, wakeLock:null, shopDone:new Set(), filtryOtevrene:false };
 
+// Přejmenované štítky – u už uložených receptů se opraví při načtení.
+const PREJMENOVANE_STITKY = { 'ganach': 'ganache' };
+async function opravStitky(){
+  for(const r of recipes){
+    if(!r.tags?.some(t=>PREJMENOVANE_STITKY[t])) continue;
+    r.tags = [...new Set(r.tags.map(t=>PREJMENOVANE_STITKY[t] || t))];
+    await DB.put('recipes', r);
+  }
+}
 async function reload(){ recipes = (await DB.all('recipes')).sort((a,b)=>a.name.localeCompare(b.name,'cs')); plans = (await DB.all('plans')).sort((a,b)=>b.weekStart.localeCompare(a.weekStart)); }
 
 function route(){
@@ -1052,7 +1061,7 @@ function viewSettings(app){
 
 /* ---------------- start ---------------- */
 (async()=>{
-  await DB.open(); await reload(); route();
+  await DB.open(); await reload(); await opravStitky(); route();
   if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 })();
 </script>
